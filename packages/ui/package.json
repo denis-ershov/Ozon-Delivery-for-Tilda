@@ -1,0 +1,12 @@
+{
+  "name": "@ozon-tilda/ui",
+  "version": "0.0.0",
+  "private": true,
+  "description": "UI Kit: ПВЗ picker, карта, bottom sheet, UX states",
+  "type": "module",
+  "main": "./src/index.ts",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
+  }
+}

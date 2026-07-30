@@ -1,0 +1,12 @@
+{
+  "name": "@ozon-tilda/provider-ozon",
+  "version": "0.0.0",
+  "private": true,
+  "description": "OzonLogistics provider adapter v1",
+  "type": "module",
+  "main": "./src/index.ts",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
+  }
+}

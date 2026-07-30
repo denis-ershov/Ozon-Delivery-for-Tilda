@@ -1,0 +1,16 @@
+{
+  "name": "ozon-delivery-for-tilda",
+  "version": "0.0.0",
+  "private": true,
+  "description": "SDK-first модуль Ozon Доставки для Tilda: gateway, dashboard, widget",
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "pnpm@9.15.0"
+}

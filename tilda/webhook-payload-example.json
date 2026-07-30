@@ -1,0 +1,19 @@
+{
+  "Email": "buyer@example.com",
+  "Name": "Иван Иванов",
+  "Phone": "79001234567",
+  "Comments": "",
+  "ozon_pvz_id": "12345",
+  "ozon_delivery_price": "350",
+  "ozon_delivery_address": "Москва, ул. Примерная, 1",
+  "tranid": "467251:8442970",
+  "formid": "form48844953",
+  "products": [
+    {
+      "name": "Товар 1",
+      "quantity": "2",
+      "price": "1500",
+      "externalid": "SKU-001"
+    }
+  ]
+}

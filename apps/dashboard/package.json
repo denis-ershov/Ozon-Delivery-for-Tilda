@@ -1,0 +1,11 @@
+{
+  "name": "@ozon-tilda/dashboard",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Личный кабинет: ключи, настройки, аналитика, логи webhook",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "typecheck": "tsc --noEmit"
+  }
+}
