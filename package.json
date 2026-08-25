@@ -9,6 +9,8 @@
     "services:up": "docker compose up -d",
     "services:down": "docker compose down",
     "build": "turbo run build",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "db:push": "pnpm --filter @ozon-tilda/gateway db:push",
@@ -19,6 +21,7 @@
   },
   "packageManager": "pnpm@9.15.0",
   "devDependencies": {
-    "turbo": "^1.13.3"
+    "turbo": "^1.13.3",
+    "vitest": "^1.6.0"
   }
 }

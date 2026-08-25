@@ -13,6 +13,7 @@ import { adminSitesRoutes } from './routes/admin/sites.js';
 import { adminOrdersRoutes } from './routes/admin/orders.js';
 import { adminWebhooksRoutes } from './routes/admin/webhooks.js';
 import { adminAnalyticsRoutes } from './routes/admin/analytics.js';
+import { statusSyncerWorker } from './services/status-syncer.js';
 
 const fastify = Fastify({
   logger: {
@@ -60,7 +61,20 @@ const host = process.env.HOST || '0.0.0.0';
 try {
   await fastify.listen({ port, host });
   fastify.log.info(`🚀 Gateway server running on http://${host}:${port}`);
+
+  // Запуск фонового опросчика статусов Ozon
+  statusSyncerWorker.start();
 } catch (err) {
   fastify.log.error(err);
   process.exit(1);
 }
+
+// Graceful shutdown
+const shutdown = async () => {
+  statusSyncerWorker.stop();
+  await fastify.close();
+  process.exit(0);
+};
+
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);

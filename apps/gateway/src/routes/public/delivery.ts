@@ -7,6 +7,11 @@ import type { FastifyPluginAsync } from 'fastify';
 import { ozonServiceManager } from '../../services/ozon-service.js';
 import { cacheService } from '../../services/cache.js';
 import { db, schema } from '../../db/index.js';
+import {
+  deliveryCheckSchema,
+  deliveryPointsSchema,
+  deliveryCheckoutSchema,
+} from '../../middleware/validation.js';
 
 export const publicDeliveryRoutes: FastifyPluginAsync = async (fastify) => {
   // Middleware для извлечения site_token
@@ -31,7 +36,6 @@ export const publicDeliveryRoutes: FastifyPluginAsync = async (fastify) => {
     const siteToken = (request as any).siteToken;
     const { site, settings } = await ozonServiceManager.getProviderForSite({ siteToken });
 
-    // Проверяем наличие ключа Яндекс.Карт
     const creds = await db.query.siteCredentials.findFirst({
       where: (table, { eq }) => eq(table.siteId, site.id),
     });
@@ -58,22 +62,28 @@ export const publicDeliveryRoutes: FastifyPluginAsync = async (fastify) => {
   /**
    * POST /v1/delivery/check — проверка доступности доставки по номеру телефона
    */
-  fastify.post('/v1/delivery/check', async (request) => {
+  fastify.post('/v1/delivery/check', async (request, reply) => {
     const siteToken = (request as any).siteToken;
-    const body = request.body as { phone: string };
-    const { provider } = await ozonServiceManager.getProviderForSite({ siteToken });
+    const validation = deliveryCheckSchema.safeParse(request.body);
+    if (!validation.success) {
+      return reply.code(400).send({ error: validation.error.errors[0]?.message });
+    }
 
-    return provider.checkDelivery({ phone: body.phone });
+    const { provider } = await ozonServiceManager.getProviderForSite({ siteToken });
+    return provider.checkDelivery({ phone: validation.data.phone });
   });
 
   /**
    * POST /v1/delivery/points — получение списка ПВЗ города с кешированием в Redis
    */
-  fastify.post('/v1/delivery/points', async (request) => {
+  fastify.post('/v1/delivery/points', async (request, reply) => {
     const siteToken = (request as any).siteToken;
-    const body = request.body as { city: string };
-    const city = (body.city || 'Москва').trim();
+    const validation = deliveryPointsSchema.safeParse(request.body);
+    if (!validation.success) {
+      return reply.code(400).send({ error: validation.error.errors[0]?.message });
+    }
 
+    const city = validation.data.city.trim();
     const cacheKey = `site:${siteToken}:city:${city.toLowerCase()}:points`;
     const cachedPoints = await cacheService.get<any[]>(cacheKey);
     if (cachedPoints) {
@@ -83,7 +93,6 @@ export const publicDeliveryRoutes: FastifyPluginAsync = async (fastify) => {
     const { provider } = await ozonServiceManager.getProviderForSite({ siteToken });
     const points = await provider.getPoints({ city });
 
-    // Кешируем на 24 часа
     if (points.length > 0) {
       await cacheService.set(cacheKey, points, 24 * 3600);
     }
@@ -94,25 +103,22 @@ export const publicDeliveryRoutes: FastifyPluginAsync = async (fastify) => {
   /**
    * POST /v1/delivery/checkout — расчет вариантов и стоимости доставки
    */
-  fastify.post('/v1/delivery/checkout', async (request) => {
+  fastify.post('/v1/delivery/checkout', async (request, reply) => {
     const siteToken = (request as any).siteToken;
-    const body = request.body as {
-      phone: string;
-      city: string;
-      items: any[];
-      mapPointId?: string | number;
-    };
+    const validation = deliveryCheckoutSchema.safeParse(request.body);
+    if (!validation.success) {
+      return reply.code(400).send({ error: validation.error.errors[0]?.message });
+    }
 
     const { provider, settings } = await ozonServiceManager.getProviderForSite({ siteToken });
-    const result = await provider.calculateCheckout(body);
+    const result = await provider.calculateCheckout(validation.data);
 
     const markup = Number(settings.deliveryPriceMarkup || 0);
     const freeThreshold = settings.freeDeliveryThreshold
       ? Number(settings.freeDeliveryThreshold)
       : null;
 
-    // Расчет общей стоимости товаров в корзине
-    const cartSum = body.items.reduce(
+    const cartSum = validation.data.items.reduce(
       (acc, it) => acc + Number(it.price || 0) * Number(it.quantity || 1),
       0
     );

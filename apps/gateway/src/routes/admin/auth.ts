@@ -6,6 +6,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import crypto from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { db, schema } from '../../db/index.js';
+import { authRegisterSchema, authLoginSchema } from '../../middleware/validation.js';
 
 function hashPassword(password: string): string {
   return crypto.createHash('sha256').update(password + '_ozon_tilda_salt').digest('hex');
@@ -16,13 +17,16 @@ export const adminAuthRoutes: FastifyPluginAsync = async (fastify) => {
    * POST /admin/auth/register — регистрация продавца
    */
   fastify.post('/admin/auth/register', async (request, reply) => {
-    const { email, password, companyName } = request.body as any;
-    if (!email || !password) {
-      return reply.code(400).send({ error: 'Email и пароль обязательны' });
+    const validation = authRegisterSchema.safeParse(request.body);
+    if (!validation.success) {
+      return reply.code(400).send({ error: validation.error.errors[0]?.message });
     }
 
+    const { email, password, companyName } = validation.data;
+    const cleanEmail = email.toLowerCase().trim();
+
     const existing = await db.query.accounts.findFirst({
-      where: eq(schema.accounts.email, email.toLowerCase().trim()),
+      where: eq(schema.accounts.email, cleanEmail),
     });
 
     if (existing) {
@@ -33,13 +37,12 @@ export const adminAuthRoutes: FastifyPluginAsync = async (fastify) => {
     const [account] = await db
       .insert(schema.accounts)
       .values({
-        email: email.toLowerCase().trim(),
+        email: cleanEmail,
         passwordHash,
         companyName: companyName || null,
       })
       .returning();
 
-    // Создаем демо-сайт по умолчанию для нового продавца
     const siteToken = 'st_' + crypto.randomBytes(16).toString('hex');
     const webhookSecret = crypto.randomBytes(16).toString('hex');
 
@@ -76,13 +79,16 @@ export const adminAuthRoutes: FastifyPluginAsync = async (fastify) => {
    * POST /admin/auth/login — вход продавца
    */
   fastify.post('/admin/auth/login', async (request, reply) => {
-    const { email, password } = request.body as any;
-    if (!email || !password) {
-      return reply.code(400).send({ error: 'Email и пароль обязательны' });
+    const validation = authLoginSchema.safeParse(request.body);
+    if (!validation.success) {
+      return reply.code(400).send({ error: validation.error.errors[0]?.message });
     }
 
+    const { email, password } = validation.data;
+    const cleanEmail = email.toLowerCase().trim();
+
     const account = await db.query.accounts.findFirst({
-      where: eq(schema.accounts.email, email.toLowerCase().trim()),
+      where: eq(schema.accounts.email, cleanEmail),
     });
 
     if (!account || account.passwordHash !== hashPassword(password)) {

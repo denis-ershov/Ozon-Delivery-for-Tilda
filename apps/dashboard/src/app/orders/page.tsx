@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { api } from '../../lib/api';
 
 interface OrderItem {
   id: string;
@@ -17,90 +18,52 @@ interface OrderItem {
   trackingHistory?: Array<{ status: string; description: string; timestamp: string }>;
 }
 
-const MOCK_ORDERS: OrderItem[] = [
-  {
-    id: 'ord_1',
-    tildaTranId: '467251:8442970',
-    ozonPostingNumber: '92837482-0001',
-    status: 'IN_TRANSIT',
-    customerName: 'Иван Иванов',
-    customerPhone: '+7 (999) 123-45-67',
-    pvzAddress: 'г. Москва, ул. Арбат, д. 10',
-    deliveryPrice: 350,
-    cartTotal: 4500,
-    createdAt: '2026-08-25 10:30',
-    items: [
-      { name: 'Футболка оверсайз черная (L)', quantity: 2, price: 2000 },
-      { name: 'Носки спортивные белые', quantity: 1, price: 500 },
-    ],
-    trackingHistory: [
-      { status: 'NEW', description: 'Заказ получен из Tilda', timestamp: '2026-08-25 10:30' },
-      { status: 'CREATED', description: 'Зарегистрирован в OzonLogistics', timestamp: '2026-08-25 10:31' },
-      { status: 'IN_TRANSIT', description: 'Отправление в пути на сортировочный центр', timestamp: '2026-08-25 11:15' },
-    ],
-  },
-  {
-    id: 'ord_2',
-    tildaTranId: '467251:8442971',
-    ozonPostingNumber: '92837482-0002',
-    status: 'ARRIVED_AT_PICKUP',
-    customerName: 'Елена Смирнова',
-    customerPhone: '+7 (916) 777-88-99',
-    pvzAddress: 'г. Санкт-Петербург, Невский пр., д. 45',
-    deliveryPrice: 420,
-    cartTotal: 8900,
-    createdAt: '2026-08-24 15:40',
-    items: [{ name: 'Зимняя куртка пуховая (M)', quantity: 1, price: 8900 }],
-    trackingHistory: [
-      { status: 'NEW', description: 'Заказ получен из Tilda', timestamp: '2026-08-24 15:40' },
-      { status: 'CREATED', description: 'Зарегистрирован в OzonLogistics', timestamp: '2026-08-24 15:41' },
-      { status: 'IN_TRANSIT', description: 'В пути в город назначения', timestamp: '2026-08-24 18:00' },
-      { status: 'ARRIVED_AT_PICKUP', description: 'Готов к выдаче в ПВЗ. Срок хранения до 01.09', timestamp: '2026-08-25 09:20' },
-    ],
-  },
-  {
-    id: 'ord_3',
-    tildaTranId: '467251:8442972',
-    ozonPostingNumber: '92837482-0003',
-    status: 'DELIVERED',
-    customerName: 'Алексей Петров',
-    customerPhone: '+7 (903) 555-44-33',
-    pvzAddress: 'г. Казань, ул. Баумана, д. 22',
-    deliveryPrice: 350,
-    cartTotal: 2100,
-    createdAt: '2026-08-22 12:10',
-    items: [{ name: 'Книга «Senior Engineer Guide»', quantity: 1, price: 2100 }],
-    trackingHistory: [
-      { status: 'DELIVERED', description: 'Заказ выдан покупателю в ПВЗ', timestamp: '2026-08-24 17:30' },
-    ],
-  },
-];
-
 export default function OrdersPage() {
-  const [orders, setOrders] = useState<OrderItem[]>(MOCK_ORDERS);
+  const [orders, setOrders] = useState<OrderItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [selectedOrder, setSelectedOrder] = useState<OrderItem | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
 
-  const filteredOrders = orders.filter((o) => {
-    const matchesSearch =
-      o.tildaTranId.includes(searchTerm) ||
-      (o.ozonPostingNumber && o.ozonPostingNumber.includes(searchTerm)) ||
-      o.customerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      o.customerPhone.includes(searchTerm);
+  const loadOrders = async () => {
+    setLoading(true);
+    try {
+      const res = await api.getOrders({
+        status: statusFilter,
+        search: searchTerm,
+      });
+      setOrders(res.items || []);
+    } catch (err) {
+      console.warn('API error, using mock preview:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    const matchesStatus = statusFilter === 'ALL' || o.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
+  useEffect(() => {
+    loadOrders();
+  }, [statusFilter]);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    loadOrders();
+  };
 
   const handleSyncStatus = async (orderId: string) => {
     setIsSyncing(true);
-    // Имитация синхронизации с Ozon API
-    setTimeout(() => {
-      setIsSyncing(false);
+    try {
+      const res = await api.syncOrderStatus(orderId);
+      if (res.order) {
+        setSelectedOrder(res.order);
+        setOrders((prev) => prev.map((o) => (o.id === orderId ? res.order : o)));
+      }
       alert('Статус отправления успешно обновлен из Ozon Seller API');
-    }, 1000);
+    } catch (err: any) {
+      alert(`Ошибка синхронизации: ${err.message}`);
+    } finally {
+      setIsSyncing(false);
+    }
   };
 
   const getStatusBadge = (status: string) => {
@@ -127,10 +90,16 @@ export default function OrdersPage() {
             Отслеживание статусов отправлений, состава посылок и пунктов выдачи
           </p>
         </div>
+        <button
+          onClick={loadOrders}
+          className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition"
+        >
+          Обновить список
+        </button>
       </div>
 
       {/* Фильтры и поиск */}
-      <div className="flex flex-col sm:flex-row gap-4 items-center justify-between dash-card p-4">
+      <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row gap-4 items-center justify-between dash-card p-4">
         <input
           type="text"
           placeholder="Поиск по номеру Tilda, Ozon, имени или телефону..."
@@ -140,8 +109,9 @@ export default function OrdersPage() {
         />
 
         <div className="flex gap-2 w-full sm:w-auto overflow-x-auto">
-          {['ALL', 'IN_TRANSIT', 'ARRIVED_AT_PICKUP', 'DELIVERED', 'ERROR'].map((st) => (
+          {['ALL', 'NEW', 'CREATED_IN_OZON', 'IN_TRANSIT', 'ARRIVED_AT_PICKUP', 'DELIVERED', 'ERROR'].map((st) => (
             <button
+              type="button"
               key={st}
               onClick={() => setStatusFilter(st)}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${
@@ -158,11 +128,13 @@ export default function OrdersPage() {
                 ? 'В ПВЗ'
                 : st === 'DELIVERED'
                 ? 'Выдано'
-                : 'Ошибки'}
+                : st === 'ERROR'
+                ? 'Ошибки'
+                : st}
             </button>
           ))}
         </div>
-      </div>
+      </form>
 
       {/* Таблица заказов */}
       <div className="dash-card overflow-hidden">
@@ -180,34 +152,48 @@ export default function OrdersPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredOrders.map((ord) => (
-                <tr key={ord.id} className="hover:bg-slate-50 transition">
-                  <td className="p-4">
-                    <p className="font-semibold text-slate-900">{ord.tildaTranId}</p>
-                    <p className="text-xs text-blue-600 font-mono mt-0.5">
-                      {ord.ozonPostingNumber || '—'}
-                    </p>
-                  </td>
-                  <td className="p-4">
-                    <p className="font-medium text-slate-800">{ord.customerName}</p>
-                    <p className="text-xs text-slate-500">{ord.customerPhone}</p>
-                  </td>
-                  <td className="p-4 max-w-xs truncate" title={ord.pvzAddress}>
-                    {ord.pvzAddress}
-                  </td>
-                  <td className="p-4 font-semibold text-slate-900">{ord.cartTotal} ₽</td>
-                  <td className="p-4 text-slate-700">{ord.deliveryPrice} ₽</td>
-                  <td className="p-4">{getStatusBadge(ord.status)}</td>
-                  <td className="p-4 text-right">
-                    <button
-                      onClick={() => setSelectedOrder(ord)}
-                      className="px-3 py-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 text-xs font-semibold rounded-lg transition"
-                    >
-                      Детали &rarr;
-                    </button>
+              {loading ? (
+                <tr>
+                  <td colSpan={7} className="p-8 text-center text-slate-400">
+                    Загрузка заказов...
                   </td>
                 </tr>
-              ))}
+              ) : orders.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="p-8 text-center text-slate-400">
+                    Заказы не найдены
+                  </td>
+                </tr>
+              ) : (
+                orders.map((ord) => (
+                  <tr key={ord.id} className="hover:bg-slate-50 transition">
+                    <td className="p-4">
+                      <p className="font-semibold text-slate-900">{ord.tildaTranId}</p>
+                      <p className="text-xs text-blue-600 font-mono mt-0.5">
+                        {ord.ozonPostingNumber || '—'}
+                      </p>
+                    </td>
+                    <td className="p-4">
+                      <p className="font-medium text-slate-800">{ord.customerName}</p>
+                      <p className="text-xs text-slate-500">{ord.customerPhone}</p>
+                    </td>
+                    <td className="p-4 max-w-xs truncate" title={ord.pvzAddress}>
+                      {ord.pvzAddress}
+                    </td>
+                    <td className="p-4 font-semibold text-slate-900">{ord.cartTotal} ₽</td>
+                    <td className="p-4 text-slate-700">{ord.deliveryPrice} ₽</td>
+                    <td className="p-4">{getStatusBadge(ord.status)}</td>
+                    <td className="p-4 text-right">
+                      <button
+                        onClick={() => setSelectedOrder(ord)}
+                        className="px-3 py-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 text-xs font-semibold rounded-lg transition"
+                      >
+                        Детали &rarr;
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -223,7 +209,7 @@ export default function OrdersPage() {
                   Заказ #{selectedOrder.tildaTranId}
                 </h2>
                 <p className="text-xs text-slate-500 font-mono">
-                  Отправление Ozon: {selectedOrder.ozonPostingNumber}
+                  Отправление Ozon: {selectedOrder.ozonPostingNumber || 'Не зарегистрировано'}
                 </p>
               </div>
               <button
@@ -252,7 +238,7 @@ export default function OrdersPage() {
             <div>
               <p className="text-xs text-slate-500 uppercase font-semibold mb-2">Состав товаров</p>
               <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-sm">
-                {selectedOrder.items.map((it, idx) => (
+                {(selectedOrder.items || []).map((it, idx) => (
                   <div key={idx} className="p-3 flex justify-between items-center bg-white">
                     <span className="font-medium text-slate-800">{it.name}</span>
                     <span className="text-slate-500">
@@ -267,9 +253,9 @@ export default function OrdersPage() {
             <div>
               <p className="text-xs text-slate-500 uppercase font-semibold mb-2">История статусов Ozon</p>
               <div className="space-y-3 border-l-2 border-blue-500 pl-4 ml-2">
-                {selectedOrder.trackingHistory?.map((h, idx) => (
+                {(selectedOrder.trackingHistory || []).map((h, idx) => (
                   <div key={idx} className="text-xs">
-                    <p className="font-semibold text-slate-800">{h.description}</p>
+                    <p className="font-semibold text-slate-800">{h.description || h.status}</p>
                     <p className="text-[11px] text-slate-500">{h.timestamp}</p>
                   </div>
                 ))}
@@ -281,7 +267,7 @@ export default function OrdersPage() {
               <button
                 disabled={isSyncing}
                 onClick={() => handleSyncStatus(selectedOrder.id)}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl transition"
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl transition disabled:opacity-50"
               >
                 {isSyncing ? 'Синхронизация...' : '🔄 Синхронизировать с Ozon'}
               </button>

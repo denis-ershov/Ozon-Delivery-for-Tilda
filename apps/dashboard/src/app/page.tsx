@@ -2,16 +2,42 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { api } from '../lib/api';
 
 export default function DashboardOverviewPage() {
   const [stats, setStats] = useState({
-    totalOrders: 142,
-    deliveredOrders: 98,
-    inTransitOrders: 36,
-    errorOrders: 8,
-    totalDeliveryRevenue: 49700,
-    averageDeliveryPrice: 350,
+    totalOrders: 0,
+    deliveredOrders: 0,
+    inTransitOrders: 0,
+    errorOrders: 0,
+    totalDeliveryRevenue: 0,
+    averageDeliveryPrice: 0,
   });
+  const [health, setHealth] = useState({ gateway: false, uptime: 0 });
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function loadData() {
+      try {
+        const [analyticsData, healthData] = await Promise.allSettled([
+          api.getAnalytics(),
+          api.checkHealth(),
+        ]);
+
+        if (analyticsData.status === 'fulfilled' && analyticsData.value) {
+          setStats(analyticsData.value);
+        }
+        if (healthData.status === 'fulfilled' && healthData.value) {
+          setHealth({ gateway: true, uptime: healthData.value.uptime });
+        }
+      } catch (err) {
+        console.warn('Backend unavailable, using initial view:', err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadData();
+  }, []);
 
   return (
     <div className="p-8 space-y-8 max-w-7xl">
@@ -26,7 +52,7 @@ export default function DashboardOverviewPage() {
         <div className="flex gap-3">
           <Link
             href="/orders"
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-xl transition"
+            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-xl transition shadow-sm"
           >
             Все заказы &rarr;
           </Link>
@@ -38,7 +64,7 @@ export default function DashboardOverviewPage() {
         <div className="dash-card p-6">
           <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Всего заказов</p>
           <p className="text-3xl font-bold text-slate-900 mt-2">{stats.totalOrders}</p>
-          <p className="text-xs text-emerald-600 font-medium mt-2">↑ 18% за последнюю неделю</p>
+          <p className="text-xs text-emerald-600 font-medium mt-2">Выручка: {stats.totalDeliveryRevenue} ₽</p>
         </div>
 
         <div className="dash-card p-6">
@@ -54,9 +80,9 @@ export default function DashboardOverviewPage() {
         </div>
 
         <div className="dash-card p-6">
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Требуют внимания</p>
+          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Ошибки Ozon</p>
           <p className="text-3xl font-bold text-rose-600 mt-2">{stats.errorOrders}</p>
-          <p className="text-xs text-rose-600 font-medium mt-2">Ошибки создания в Ozon</p>
+          <p className="text-xs text-rose-600 font-medium mt-2">Требуют внимания</p>
         </div>
       </div>
 
@@ -71,8 +97,8 @@ export default function DashboardOverviewPage() {
 {`<div id="ozon-delivery-root"></div>
 <script 
   src="https://cdn.yourdomain.com/ozon-delivery.min.js" 
-  data-site-token="st_your_site_token_here"
-  data-gateway-url="https://api.yourdomain.com">
+  data-site-token="st_your_site_token"
+  data-gateway-url="http://localhost:3001">
 </script>`}
               </pre>
             </div>
@@ -82,8 +108,8 @@ export default function DashboardOverviewPage() {
               <p className="text-xs text-slate-500 mt-1">
                 Перейдите в Сайт &rarr; Настройки сайта &rarr; Формы &rarr; Добавить Webhook:
               </p>
-              <p className="mt-2 text-xs font-mono bg-white p-2 rounded border border-slate-200 text-blue-600 font-semibold">
-                https://api.yourdomain.com/webhook/tilda/your_site_id
+              <p className="mt-2 text-xs font-mono bg-white p-2 rounded border border-slate-200 text-blue-600 font-semibold truncate">
+                http://localhost:3001/webhook/tilda/your_site_id
               </p>
             </div>
           </div>
@@ -93,16 +119,18 @@ export default function DashboardOverviewPage() {
           <h2 className="text-base font-bold text-slate-900">Статус сервисов</h2>
           <div className="space-y-3">
             <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
+              <span className="text-sm text-slate-700 font-medium">Gateway API</span>
+              <span className={`badge-status ${health.gateway ? 'status-delivered' : 'status-error'}`}>
+                {health.gateway ? 'Online' : 'Проверка...'}
+              </span>
+            </div>
+            <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
               <span className="text-sm text-slate-700 font-medium">Ozon Seller API</span>
-              <span className="badge-status status-delivered">Работает штатно</span>
+              <span className="badge-status status-delivered">Готов</span>
             </div>
             <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
               <span className="text-sm text-slate-700 font-medium">Tilda Webhooks</span>
-              <span className="badge-status status-delivered">Принимаются</span>
-            </div>
-            <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
-              <span className="text-sm text-slate-700 font-medium">Redis Кеш ПВЗ</span>
-              <span className="badge-status status-delivered">Активен (1542 ПВЗ)</span>
+              <span className="badge-status status-delivered">Активен</span>
             </div>
           </div>
         </div>

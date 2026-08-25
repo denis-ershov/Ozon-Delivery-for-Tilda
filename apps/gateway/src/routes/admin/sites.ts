@@ -1,5 +1,5 @@
 /**
- * Управление сайтами, ключами Ozon и настройками виджета.
+ * Управление сайтами, ключами Ozon и настройками виджета с Zod валидацией.
  */
 
 import type { FastifyPluginAsync } from 'fastify';
@@ -9,6 +9,7 @@ import { db, schema } from '../../db/index.js';
 import { cryptoService } from '../../services/crypto.js';
 import { ozonServiceManager } from '../../services/ozon-service.js';
 import { OzonProviderV1 } from '@ozon-tilda/provider-ozon';
+import { credentialsSchema, siteSettingsSchema } from '../../middleware/validation.js';
 
 export const adminSitesRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('onRequest', (fastify as any).authenticate);
@@ -48,7 +49,7 @@ export const adminSitesRoutes: FastifyPluginAsync = async (fastify) => {
     const user = (request as any).user;
     const { name, domain } = request.body as any;
 
-    if (!name) {
+    if (!name || typeof name !== 'string') {
       return reply.code(400).send({ error: 'Название магазина обязательно' });
     }
 
@@ -59,8 +60,8 @@ export const adminSitesRoutes: FastifyPluginAsync = async (fastify) => {
       .insert(schema.sites)
       .values({
         accountId: user.accountId,
-        name,
-        domain: domain || null,
+        name: name.trim(),
+        domain: domain ? String(domain).trim() : null,
         siteToken,
         webhookSecret,
       })
@@ -100,7 +101,11 @@ export const adminSitesRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.put('/admin/sites/:siteId/settings', async (request, reply) => {
     const { siteId } = request.params as { siteId: string };
     const user = (request as any).user;
-    const body = request.body as any;
+
+    const validation = siteSettingsSchema.safeParse(request.body);
+    if (!validation.success) {
+      return reply.code(400).send({ error: validation.error.errors[0]?.message });
+    }
 
     const site = await db.query.sites.findFirst({
       where: and(eq(schema.sites.id, siteId), eq(schema.sites.accountId, user.accountId)),
@@ -109,6 +114,7 @@ export const adminSitesRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.code(404).send({ error: 'Магазин не найден' });
     }
 
+    const body = validation.data;
     const [updated] = await db
       .insert(schema.siteSettings)
       .values({
@@ -151,7 +157,11 @@ export const adminSitesRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post('/admin/sites/:siteId/credentials', async (request, reply) => {
     const { siteId } = request.params as { siteId: string };
     const user = (request as any).user;
-    const { ozonClientId, ozonApiKey, yandexMapsApiKey } = request.body as any;
+
+    const validation = credentialsSchema.safeParse(request.body);
+    if (!validation.success) {
+      return reply.code(400).send({ error: validation.error.errors[0]?.message });
+    }
 
     const site = await db.query.sites.findFirst({
       where: and(eq(schema.sites.id, siteId), eq(schema.sites.accountId, user.accountId)),
@@ -160,9 +170,7 @@ export const adminSitesRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.code(404).send({ error: 'Магазин не найден' });
     }
 
-    if (!ozonClientId || !ozonApiKey) {
-      return reply.code(400).send({ error: 'Client-Id и Api-Key обязательны' });
-    }
+    const { ozonClientId, ozonApiKey, yandexMapsApiKey } = validation.data;
 
     // Проверка ключей через реальный Ozon API
     const testProvider = new OzonProviderV1({
