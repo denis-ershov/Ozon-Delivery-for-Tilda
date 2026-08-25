@@ -23,76 +23,80 @@ body {
   padding: 0;
 }
 
-/* Утилиты для полного скрытия нативного горизонтального/вертикального скроллбара */
-.no-scrollbar::-webkit-scrollbar,
-.scrollbar-none::-webkit-scrollbar {
-  display: none !important;
-  width: 0 !important;
-  height: 0 !important;
+@layer utilities {
+  /* Утилиты для полного скрытия нативного горизонтального/вертикального скроллбара */
+  .no-scrollbar::-webkit-scrollbar,
+  .scrollbar-none::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+
+  .no-scrollbar,
+  .scrollbar-none {
+    -ms-overflow-style: none !important; /* IE and Edge */
+    scrollbar-width: none !important; /* Firefox */
+  }
+
+  /* Тонкий элегантный скроллбар для списков */
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 9999px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+  }
 }
 
-.no-scrollbar,
-.scrollbar-none {
-  -ms-overflow-style: none !important; /* IE and Edge */
-  scrollbar-width: none !important; /* Firefox */
-}
+@layer components {
+  /* Стили карточек */
+  .dash-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
+  }
 
-/* Тонкий элегантный скроллбар для списков */
-.custom-scrollbar::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
-}
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 9999px;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
-}
+  /* Бейджи статусов */
+  .badge-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    font-size: 12px;
+    font-weight: 600;
+  }
 
-/* Стили карточек */
-.dash-card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
-}
+  .status-new {
+    background: #fef3c7;
+    color: #92400e;
+  }
 
-/* Бейджи статусов */
-.badge-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 9999px;
-  font-size: 12px;
-  font-weight: 600;
-}
+  .status-created {
+    background: #dbeafe;
+    color: #1e40af;
+  }
 
-.status-new {
-  background: #fef3c7;
-  color: #92400e;
-}
+  .status-transit {
+    background: #e0e7ff;
+    color: #3730a3;
+  }
 
-.status-created {
-  background: #dbeafe;
-  color: #1e40af;
-}
+  .status-delivered {
+    background: #dcfce7;
+    color: #166534;
+  }
 
-.status-transit {
-  background: #e0e7ff;
-  color: #3730a3;
-}
-
-.status-delivered {
-  background: #dcfce7;
-  color: #166534;
-}
-
-.status-error {
-  background: #fee2e2;
-  color: #991b1b;
+  .status-error {
+    background: #fee2e2;
+    color: #991b1b;
+  }
 }
