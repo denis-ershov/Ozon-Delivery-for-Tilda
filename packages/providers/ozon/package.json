@@ -1,12 +1,27 @@
 {
   "name": "@ozon-tilda/provider-ozon",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
-  "description": "OzonLogistics provider adapter v1",
+  "description": "OzonLogistics API v1 provider and adapter",
   "type": "module",
-  "main": "./src/index.ts",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@ozon-tilda/core": "workspace:*",
+    "@ozon-tilda/sdk": "workspace:*"
+  },
   "scripts": {
+    "dev": "tsc --watch --preserveWatchOutput",
     "build": "tsc",
     "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.5"
   }
 }

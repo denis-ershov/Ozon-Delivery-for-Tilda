@@ -1,12 +1,26 @@
 {
   "name": "@ozon-tilda/adapter-tilda",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
-  "description": "Адаптер Tilda: ST100, tcart, скрытые поля, webhook payload",
+  "description": "Tilda ST100 cart observer and hidden fields adapter",
   "type": "module",
-  "main": "./src/index.ts",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@ozon-tilda/core": "workspace:*"
+  },
   "scripts": {
+    "dev": "tsc --watch --preserveWatchOutput",
     "build": "tsc",
     "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.5"
   }
 }

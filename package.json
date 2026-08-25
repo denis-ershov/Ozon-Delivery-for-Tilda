@@ -1,16 +1,24 @@
 {
   "name": "ozon-delivery-for-tilda",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "description": "SDK-first модуль Ozon Доставки для Tilda: gateway, dashboard, widget",
   "scripts": {
+    "dev": "docker compose up -d && turbo run dev",
+    "dev:apps": "turbo run dev --filter=@ozon-tilda/gateway --filter=@ozon-tilda/dashboard --filter=@ozon-tilda/widget",
+    "services:up": "docker compose up -d",
+    "services:down": "docker compose down",
     "build": "turbo run build",
-    "dev": "turbo run dev",
     "lint": "turbo run lint",
-    "typecheck": "turbo run typecheck"
+    "typecheck": "turbo run typecheck",
+    "db:push": "pnpm --filter @ozon-tilda/gateway db:push",
+    "db:generate": "pnpm --filter @ozon-tilda/gateway db:generate"
   },
   "engines": {
     "node": ">=20"
   },
-  "packageManager": "pnpm@9.15.0"
+  "packageManager": "pnpm@9.15.0",
+  "devDependencies": {
+    "turbo": "^1.13.3"
+  }
 }

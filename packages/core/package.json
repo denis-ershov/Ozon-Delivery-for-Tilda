@@ -1,12 +1,23 @@
 {
   "name": "@ozon-tilda/core",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "State machine, event bus, cache, config, logger, telemetry",
   "type": "module",
-  "main": "./src/index.ts",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
   "scripts": {
+    "dev": "tsc --watch --preserveWatchOutput",
     "build": "tsc",
     "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.5"
   }
 }

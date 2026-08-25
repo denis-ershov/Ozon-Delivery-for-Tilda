@@ -1,44 +1,56 @@
 # Ozon Delivery for Tilda
 
-SDK-first монорепо для интеграции **Ozon Доставки** (Ozon Seller API, тег OzonLogistics) с интернет-магазинами на **Tilda**.
+SDK-first монорепозиторий для интеграции **Ozon Доставки** (Ozon Seller API, тег OzonLogistics) с интернет-магазинами на **Tilda**.
 
-## Компоненты
+## Архитектура и компоненты
 
 | Путь | Описание |
 |------|----------|
-| `apps/gateway` | Мини-сервис-посредник: прокси Ozon API, webhook Tilda, multi-tenant |
-| `apps/dashboard` | Личный кабинет: ключи, настройки, аналитика, логи |
-| `packages/core` | State machine, event bus, cache, logger |
-| `packages/sdk` | Интерфейс `DeliveryProvider` |
-| `packages/providers/ozon` | Адаптер OzonLogistics v1 |
+| `apps/gateway` | Мини-сервис-посредник: прокси Ozon API, webhook Tilda, multi-tenant (Fastify, PostgreSQL, Redis) |
+| `apps/dashboard` | Личный кабинет продавца: ключи, настройки, трекинг заказов, аналитика, логи webhook (Next.js 14+) |
+| `packages/core` | State machine, event bus, cache, logger, telemetry |
+| `packages/sdk` | Интерфейс `DeliveryProvider`, GatewayClient |
+| `packages/providers/ozon` | Адаптер OzonLogistics v1 с retry/backoff |
 | `packages/adapters/tilda` | Интеграция с ST100, tcart, скрытые поля |
-| `packages/ui` | UI Kit: ПВЗ, карта, bottom sheet |
-| `packages/widget` | IIFE-бандл для блока T123 |
+| `packages/ui` | UI Kit: ПВЗ, карта Яндекс, mobile bottom sheet |
+| `packages/widget` | Автономный IIFE-бандл для блока T123 |
 
-## Документация
-
-- [План проекта](docs/PROJECT_PLAN.md) — архитектура, фазы, оценка в часах
-- [Changelog](docs/CHANGELOG.md)
-- [Архитектура доставки](docs/DELIVERY_ARCHITECTURE.md)
-
-## Быстрый старт (после установки зависимостей)
+## Запуск локальной разработки одной командой
 
 ```bash
+# Установка зависимостей (один раз)
 pnpm install
-docker compose up -d
-cp .env.example .env
+
+# Запуск всего стека одной командой (Docker Postgres/Redis + Gateway + Dashboard + Widget)
 pnpm dev
 ```
 
-## Стек
+После выполнения команды `pnpm dev`:
+- 🗄️ **PostgreSQL & Redis** автоматически поднимаются в Docker-контейнерах в фоне
+- 🚀 **Gateway API** запускается на `http://localhost:3001`
+- 🖥️ **Личный Кабинет Продавца (Dashboard)** доступен на `http://localhost:3000`
+- 📦 **Widget** собирается и отслеживает изменения через Vite
 
-- Node.js 20+, TypeScript, pnpm workspaces, Turbo
-- Gateway: Fastify, PostgreSQL, Redis
-- Dashboard: Next.js
-- Widget: Vite (IIFE)
+## Полезные команды
 
-## Официальные ссылки
+```bash
+# Остановка Docker сервисов
+pnpm services:down
 
-- [Ozon Seller API — OzonLogistics](https://docs.ozon.ru/api/seller/#tag/OzonLogistics)
-- [Tilda — варианты доставки](https://help-ru.tilda.cc/online-store/shipping)
-- [Tilda — Webhook](https://help.tilda.cc/forms/webhook)
+# Синхронизация схемы PostgreSQL через Drizzle
+pnpm db:push
+
+# Полная сборка всех пакетов и приложений
+pnpm build
+
+# Проверка типов TypeScript
+pnpm typecheck
+```
+
+## Документация
+
+- [План проекта](docs/PROJECT_PLAN.md)
+- [Архитектура Личного Кабинета Продавца](docs/DASHBOARD_ARCHITECTURE.md)
+- [Архитектура Gateway](docs/GATEWAY_ARCHITECTURE.md)
+- [Схема Базы Данных](docs/DB_ARCHITECTURE.md)
+- [Changelog](docs/CHANGELOG.md)

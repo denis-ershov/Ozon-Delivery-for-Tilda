@@ -1,1 +1,3 @@
-/** Tilda adapter: ST100, tcart, скрытые поля. */
+export * from './hidden-fields.js';
+export * from './tcart-observer.js';
+export * from './form-validator.js';

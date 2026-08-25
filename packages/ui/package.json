@@ -1,12 +1,27 @@
 {
   "name": "@ozon-tilda/ui",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
-  "description": "UI Kit: ПВЗ picker, карта, bottom sheet, UX states",
+  "description": "UI Kit for Ozon Delivery Tilda Widget",
   "type": "module",
-  "main": "./src/index.ts",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@ozon-tilda/core": "workspace:*",
+    "@ozon-tilda/sdk": "workspace:*"
+  },
   "scripts": {
+    "dev": "tsc --watch --preserveWatchOutput",
     "build": "tsc",
     "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.5"
   }
 }
