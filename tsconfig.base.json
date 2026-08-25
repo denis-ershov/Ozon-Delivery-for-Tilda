@@ -14,6 +14,14 @@
     "forceConsistentCasingInFileNames": true,
     "declaration": true,
     "declarationMap": true,
-    "sourceMap": true
+    "sourceMap": true,
+    "baseUrl": ".",
+    "paths": {
+      "@ozon-tilda/core": ["packages/core/src/index.ts"],
+      "@ozon-tilda/sdk": ["packages/sdk/src/index.ts"],
+      "@ozon-tilda/provider-ozon": ["packages/providers/ozon/src/index.ts"],
+      "@ozon-tilda/adapter-tilda": ["packages/adapters/tilda/src/index.ts"],
+      "@ozon-tilda/ui": ["packages/ui/src/index.ts"]
+    }
   }
 }

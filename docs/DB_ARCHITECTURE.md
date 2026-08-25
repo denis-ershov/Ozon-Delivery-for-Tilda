@@ -1,6 +1,8 @@
-# DB Architecture (PostgreSQL + Drizzle ORM)
+# DB Architecture (PostgreSQL + Drizzle ORM + Auto-Migrator)
 
-Схема базы данных для сервиса Ozon Delivery for Tilda.
+Схема базы данных и система автоматических миграций для сервиса Ozon Delivery for Tilda.
+
+## 1. Диаграмма сущностей (ERD)
 
 ```mermaid
 erDiagram
@@ -49,6 +51,11 @@ erDiagram
         numeric fixed_delivery_price
         numeric free_delivery_threshold
         numeric delivery_price_markup
+        varchar integration_mode
+        integer default_weight_grams
+        integer default_length_cm
+        integer default_width_cm
+        integer default_height_cm
         boolean telemetry_enabled
     }
 
@@ -86,3 +93,12 @@ erDiagram
         timestamp created_at
     }
 ```
+
+## 2. Автоматические миграции и сверка расхождений (Schema Drift Detection)
+
+При запуске сервера Fastify Gateway модуль [`apps/gateway/src/db/migrator.ts`](file:///e:/DEV/Project/Ozon%20Delivery%20for%20Tilda/apps/gateway/src/db/migrator.ts) автоматически:
+1. **Проверяет доступность базы данных:** при недоступности PostgreSQL сервер переходит в безопасный Demo/Fallback режим без сбоя процесса.
+2. **Создает системную таблицу `_schema_migrations`**, если она еще не создана.
+3. **Выполняет первичную миграцию `0000_initial_schema`:** гарантирует создание всех таблиц, связей `ON DELETE CASCADE` и уникальных индексов (`site_tran_idx`).
+4. **Применяет инкрементальные миграции:** версионирует каждое DDL изменение в изолированной транзакции (`BEGIN ... COMMIT / ROLLBACK`).
+5. **Выполняет сверку расхождений структуры (`syncSchemaDrift`):** проверяет реальные колонки в `information_schema.columns` и автоматически добавляет отсутствующие поля через `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`.

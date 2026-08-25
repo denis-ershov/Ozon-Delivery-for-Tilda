@@ -29,29 +29,38 @@ export class YandexMapView {
     }
 
     await new Promise<void>((resolve) => {
-      window.ymaps.ready(() => {
-        const container = document.getElementById(this.containerId);
-        if (!container) {
+      try {
+        window.ymaps.ready(() => {
+          const container = document.getElementById(this.containerId);
+          if (!container || typeof window.ymaps?.Map !== 'function') {
+            resolve();
+            return;
+          }
+
+          try {
+            this.mapInstance = new window.ymaps.Map(this.containerId, {
+              center: defaultCenter,
+              zoom: 11,
+              controls: ['zoomControl', 'geolocationControl'],
+            });
+
+            this.clusterer = new window.ymaps.Clusterer({
+              preset: 'islands#invertedBlueClusterIcons',
+              groupByCoordinates: false,
+              clusterDisableClickZoom: false,
+              clusterHideIconOnBalloonOpen: false,
+            });
+
+            this.mapInstance.geoObjects.add(this.clusterer);
+          } catch (e) {
+            console.warn('Ошибка создания инстанса ymaps.Map:', e);
+          }
           resolve();
-          return;
-        }
-
-        this.mapInstance = new window.ymaps.Map(this.containerId, {
-          center: defaultCenter,
-          zoom: 11,
-          controls: ['zoomControl', 'geolocationControl'],
         });
-
-        this.clusterer = new window.ymaps.Clusterer({
-          preset: 'islands#invertedBlueClusterIcons',
-          groupByCoordinates: false,
-          clusterDisableClickZoom: false,
-          clusterHideIconOnBalloonOpen: false,
-        });
-
-        this.mapInstance.geoObjects.add(this.clusterer);
+      } catch (err) {
+        console.warn('Ошибка вызова ymaps.ready:', err);
         resolve();
-      });
+      }
     });
   }
 

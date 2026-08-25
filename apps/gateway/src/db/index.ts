@@ -1,5 +1,5 @@
 /**
- * Инициализация Drizzle ORM клиента.
+ * Инициализация Drizzle ORM клиента с безопасной обработкой ошибок пула.
  */
 
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -13,7 +13,11 @@ export const pool = new pg.Pool({
   connectionString,
   max: 20,
   idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 2000,
+  connectionTimeoutMillis: 5000,
+});
+
+pool.on('error', (err) => {
+  console.warn('⚠️ [PostgreSQL Pool Warning]:', err.message);
 });
 
 export const db = drizzle(pool, { schema });

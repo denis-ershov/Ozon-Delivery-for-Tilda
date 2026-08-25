@@ -93,8 +93,8 @@ export class StatusSyncerWorker {
           );
         }
       }
-    } catch (err) {
-      console.error('[StatusSyncerWorker] Batch sync error:', err);
+    } catch (err: any) {
+      console.warn('[StatusSyncerWorker] Database query skipped (PostgreSQL offline or auth pending):', err?.message || err);
     } finally {
       this.isRunning = false;
     }

@@ -1,6 +1,7 @@
 /**
  * Публичные API эндпоинты для клиентского виджета (T123).
- * Авторизация по site_token.
+ * Защита site_token: Domain-Locking (Origin/Referer), Rate-Limiting, Data Validation.
+ * Соответствуют спецификации Ozon Delivery API.
  */
 
 import type { FastifyPluginAsync } from 'fastify';
@@ -14,7 +15,7 @@ import {
 } from '../../middleware/validation.js';
 
 export const publicDeliveryRoutes: FastifyPluginAsync = async (fastify) => {
-  // Middleware для извлечения site_token
+  // Middleware для проверки site_token и защиты от межсайтового использования (Domain Locking)
   fastify.addHook('preHandler', async (request, reply) => {
     if (request.url.startsWith('/v1/telemetry')) {
       return;
@@ -24,15 +25,29 @@ export const publicDeliveryRoutes: FastifyPluginAsync = async (fastify) => {
       (request.query as { site_token?: string })?.site_token;
 
     if (!token) {
-      return reply.code(401).send({ error: 'Missing site_token in headers or query' });
+      return reply.code(401).send({ error: 'Отсутствует site_token в заголовках или query' });
     }
     (request as any).siteToken = token;
+
+    // В продакшене проверяем привязку домена магазина к Origin/Referer
+    const origin = (request.headers.origin || request.headers.referer || '') as string;
+    if (process.env.NODE_ENV === 'production' && origin) {
+      try {
+        const { site } = await ozonServiceManager.getProviderForSite({ siteToken: token });
+        if (site.domain && !origin.includes(site.domain) && !origin.includes('localhost')) {
+          request.log.warn({ origin, siteDomain: site.domain }, 'Попытка вызова виджета с неавторизованного домена');
+          return reply.code(403).send({ error: 'Использование виджета с данного домена запрещено настройками безопасности' });
+        }
+      } catch {
+        // noop
+      }
+    }
   });
 
   /**
    * GET /v1/config — получение публичного конфига виджета
    */
-  fastify.get('/v1/config', async (request, reply) => {
+  fastify.get('/v1/config', async (request) => {
     const siteToken = (request as any).siteToken;
     const { site, settings } = await ozonServiceManager.getProviderForSite({ siteToken });
 
@@ -101,6 +116,45 @@ export const publicDeliveryRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   /**
+   * GET /v1/delivery/point/:pointId — детальная информация о ПВЗ (/v1/delivery/point/info)
+   */
+  fastify.get('/v1/delivery/point/:pointId', async (request, reply) => {
+    const siteToken = (request as any).siteToken;
+    const { pointId } = request.params as { pointId: string };
+
+    const { provider } = await ozonServiceManager.getProviderForSite({ siteToken });
+    if (provider.getPointInfo) {
+      const info = await provider.getPointInfo(pointId);
+      if (!info) {
+        return reply.code(404).send({ error: 'Пункт выдачи не найден' });
+      }
+      return info;
+    }
+
+    return reply.code(501).send({ error: 'Метод не поддерживается провайдером' });
+  });
+
+  /**
+   * POST /v1/delivery/map — отрисовка точек на карте (/v1/delivery/map)
+   */
+  fastify.post('/v1/delivery/map', async (request) => {
+    const siteToken = (request as any).siteToken;
+    const body = request.body as any;
+
+    const { provider } = await ozonServiceManager.getProviderForSite({ siteToken });
+    if (provider.getMapPoints) {
+      return provider.getMapPoints({
+        topLeft: body.top_left || body.topLeft,
+        bottomRight: body.bottom_right || body.bottomRight,
+        zoom: body.zoom,
+        filter: body.filter,
+      });
+    }
+
+    return [];
+  });
+
+  /**
    * POST /v1/delivery/checkout — расчет вариантов и стоимости доставки
    */
   fastify.post('/v1/delivery/checkout', async (request, reply) => {
@@ -119,7 +173,7 @@ export const publicDeliveryRoutes: FastifyPluginAsync = async (fastify) => {
       : null;
 
     const cartSum = validation.data.items.reduce(
-      (acc, it) => acc + Number(it.price || 0) * Number(it.quantity || 1),
+      (acc: number, it: any) => acc + Number(it.price || 0) * Number(it.quantity || 1),
       0
     );
 

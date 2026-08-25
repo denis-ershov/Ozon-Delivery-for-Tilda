@@ -10,6 +10,7 @@ import {
   text,
   boolean,
   numeric,
+  integer,
   timestamp,
   jsonb,
   uniqueIndex,
@@ -68,6 +69,12 @@ export const siteSettings = pgTable('site_settings', {
   deliveryPriceMarkup: numeric('delivery_price_markup', { precision: 10, scale: 2 })
     .default('0.00')
     .notNull(),
+  // Новые поля из практик Ozon Logistics (1С-Битрикс)
+  integrationMode: varchar('integration_mode', { length: 32 }).default('auto_sku').notNull(),
+  defaultWeightGrams: integer('default_weight_grams').default(500).notNull(),
+  defaultLengthCm: integer('default_length_cm').default(20).notNull(),
+  defaultWidthCm: integer('default_width_cm').default(15).notNull(),
+  defaultHeightCm: integer('default_height_cm').default(10).notNull(),
   telemetryEnabled: boolean('telemetry_enabled').default(true).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
